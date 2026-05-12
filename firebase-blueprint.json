@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and statistics",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "classicGamesWon": { "type": "number" },
+        "multiplayerGamesWon": { "type": "number" }
+      },
+      "required": ["displayName", "classicGamesWon", "multiplayerGamesWon"]
+    },
+    "MultiplayerGame": {
+      "title": "MultiplayerGame",
+      "description": "A multiplayer game session",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "in_progress", "finished"] },
+        "hostId": { "type": "string" },
+        "guestId": { "type": "string" },
+        "boardState": { "type": "string", "description": "JSON stringified board state" },
+        "turnId": { "type": "string", "description": "UID of the player whose turn it is" },
+        "hostScore": { "type": "integer" },
+        "guestScore": { "type": "integer" },
+        "winnerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "timestamp" },
+        "updatedAt": { "type": "string", "format": "timestamp" }
+      },
+      "required": ["status", "hostId", "boardState", "turnId", "hostScore", "guestScore", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User profiles"
+    },
+    "/multiplayer_games/{gameId}": {
+      "schema": { "$ref": "MultiplayerGame" },
+      "description": "Active and completed multiplayer games"
+    }
+  }
+}

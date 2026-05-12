@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function existing() { return resource.data; }
+    function incoming() { return request.resource.data; }
+
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['displayName', 'classicGamesWon', 'multiplayerGamesWon']) &&
+               data.displayName is string && data.displayName.size() <= 64 &&
+               data.classicGamesWon is number && data.classicGamesWon >= 0 &&
+               data.multiplayerGamesWon is number && data.multiplayerGamesWon >= 0;
+      }
+      
+      allow get: if isSignedIn(); 
+      allow list: if isSignedIn();
+      
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                    isValidUser(incoming());
+                    
+      allow update: if isSignedIn() && request.auth.uid == userId &&
+                    isValidUser(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'classicGamesWon', 'multiplayerGamesWon']);
+    }
+
+    match /multiplayer_games/{gameId} {
+      function isValidGameUpdate(data) {
+        return data.status is string && data.status.size() <= 20 &&
+               data.hostId == existing().hostId &&
+               data.guestId is string && data.guestId.size() <= 128 &&
+               data.boardState is string && data.boardState.size() <= 30000 &&
+               data.turnId is string && data.turnId.size() <= 128 &&
+               data.hostScore is number && data.hostScore >= 0 &&
+               data.guestScore is number && data.guestScore >= 0 &&
+               data.winnerId is string && data.winnerId.size() <= 128 &&
+               data.createdAt == existing().createdAt &&
+               data.updatedAt == request.time;
+      }
+
+      function isValidGameCreate(data) {
+        return data.status is string && data.status.size() <= 20 &&
+               data.hostId is string && data.hostId.size() <= 128 &&
+               data.guestId is string && data.guestId.size() <= 128 &&
+               data.boardState is string && data.boardState.size() <= 30000 &&
+               data.turnId is string && data.turnId.size() <= 128 &&
+               data.hostScore is number && data.hostScore >= 0 &&
+               data.guestScore is number && data.guestScore >= 0 &&
+               data.winnerId is string && data.winnerId.size() <= 128 &&
+               data.createdAt == request.time && data.updatedAt == request.time;
+      }
+      
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() && isValidId(gameId) &&
+                    isValidGameCreate(incoming()) &&
+                    incoming().hostId == request.auth.uid;
+      
+      allow update: if isSignedIn() && isValidGameUpdate(incoming());
+      
+      allow delete: if isSignedIn() && existing().hostId == request.auth.uid;
+    }
+  }
+}
